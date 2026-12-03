@@ -2,6 +2,15 @@
 
 All examples assume fast-check 4.x and `import fc from "fast-check"`.
 
+## Contents
+
+- [Commands](#commands)
+- [Worked example](#worked-example)
+- [Replaying failures](#replaying-command-failures)
+- [Race-condition detection](#race-condition-detection-with-the-scheduler)
+- [Model design guidance](#model-design-guidance)
+- [Sources](#sources)
+
 ## Commands
 
 A command couples a precondition with an action. It implements
@@ -19,9 +28,10 @@ A command couples a precondition with an action. It implements
   report shows what actually happened (e.g. the resolved track name, not the
   raw modulo index).
 
-The model must be a *simplified* abstraction — for a list, just its length; for
-a key-value store, a plain `Map`. If the model re-derives the system's own
-logic, the test compares the code with itself.
+The model must be a *simplified* abstraction that retains the claimed
+observations. Length alone checks counting, not returned values or ordering.
+Use a plain array for a stack's values or a `Map` for key-value behaviour. Do
+not copy the system's algorithm into the oracle.
 
 ## Worked example
 
@@ -29,27 +39,35 @@ logic, the test compares the code with itself.
 class List {
   data: number[] = [];
   push = (v: number) => this.data.push(v);
-  pop = () => this.data.pop()!;
+  pop = () => this.data.pop();
   size = () => this.data.length;
 }
 
-type Model = { num: number };
+type Model = { values: number[] };
+
+function assertSize(m: Model, r: List): void {
+  expect(r.size()).toBe(m.values.length);
+}
 
 class PushCommand implements fc.Command<Model, List> {
   constructor(readonly value: number) {}
   check = () => true;
   run(m: Model, r: List): void {
     r.push(this.value);
-    ++m.num;
+    m.values = [...m.values, this.value];
+    assertSize(m, r);
   }
   toString = () => `push(${this.value})`;
 }
 
 class PopCommand implements fc.Command<Model, List> {
-  check = (m: Readonly<Model>) => m.num > 0;
+  // Empty pop is a specified operation: it returns undefined.
+  check = () => true;
   run(m: Model, r: List): void {
-    expect(typeof r.pop()).toBe("number");
-    --m.num;
+    const expected = m.values.at(-1);
+    expect(r.pop()).toBe(expected);
+    m.values = m.values.slice(0, -1);
+    assertSize(m, r);
   }
   toString = () => "pop";
 }
@@ -57,7 +75,7 @@ class PopCommand implements fc.Command<Model, List> {
 class SizeCommand implements fc.Command<Model, List> {
   check = () => true;
   run(m: Model, r: List): void {
-    expect(r.size()).toBe(m.num);
+    assertSize(m, r);
   }
   toString = () => "size";
 }
@@ -68,15 +86,21 @@ const allCommands = [
   fc.constant(new SizeCommand()),
 ];
 
-test("List behaves like a counter", () => {
+test("List preserves stack values, order and empty-pop behaviour", () => {
   fc.assert(
     fc.property(fc.commands(allCommands, { size: "+1" }), (cmds) => {
-      const setup = () => ({ model: { num: 0 }, real: new List() });
+      const setup = () => ({ model: { values: [] }, real: new List() });
       fc.modelRun(setup, cmds);
     }),
   );
 });
 ```
+
+Validate this property against a mutant that removes an item but always returns
+`0`, and another that returns the oldest item. A size-only property would miss
+both. Run the explicit histories `push(7), pop` and `push(1), push(2), pop` as
+small regression controls. A semantic mismatch must cause the failure; a
+compile error or test timeout does not validate the oracle.
 
 `fc.commands` is not merely `fc.array(fc.oneof(...))`: it shrinks by keeping
 only the commands that actually *executed* (those whose `check` passed), which
@@ -121,12 +145,14 @@ test("queue loses no items under concurrent producers", async () => {
     fc.asyncProperty(fc.scheduler(), async (s) => {
       const q = new AsyncQueue<number>();
 
-      // Wrap each concurrent operation so the scheduler controls order
-      s.schedule(Promise.resolve("a")).then(() => q.put(1));
-      s.schedule(Promise.resolve("b")).then(() => q.put(2));
+      // Control producer starts; put must resolve when its work is complete.
+      const producers = [
+        s.schedule(Promise.resolve("a")).then(() => q.put(1)),
+        s.schedule(Promise.resolve("b")).then(() => q.put(2)),
+      ];
 
-      // Drive everything the scheduler currently knows about
-      await s.waitIdle();
+      // Retain completion and propagate producer failures to the property.
+      await s.waitFor(Promise.all(producers));
 
       // Producer order is adversarial, so assert that no item is lost.
       expect(q.drain().sort((a, b) => a - b)).toEqual([1, 2]);
@@ -135,11 +161,20 @@ test("queue loses no items under concurrent producers", async () => {
 });
 ```
 
+This example assumes `AsyncQueue.put` returns a promise for the complete
+operation and `drain` returns the settled contents. Retaining those promises
+fixes completion and error propagation; it does not control the queue's
+internal interleavings. Identify which boundaries need scheduler-controlled
+seams. Scheduling an already-running promise controls when its result becomes
+available, not every mutation or external I/O inside it. Detached internal work
+needs its own completion contract.
+
 Waiting primitives (4.2+):
 
 - `s.waitNext(n)` — release exactly `n` scheduled tasks.
 - `s.waitIdle()` — recursively drain scheduled and reachable tasks, including
-  follow-up tasks scheduled by those tasks.
+  follow-up tasks scheduled by those tasks. It does not establish completion of
+  uncontrolled I/O or external event sources.
 - `s.waitFor(promise)` — run scheduled tasks until the given promise
   settles, even if some of its dependencies are scheduled late; use it for a
   particular or otherwise uncontrolled completion condition.
@@ -160,12 +195,18 @@ Other scheduler helpers:
 ## Model design guidance
 
 - Keep the model piecewise-trivial: counters, plain arrays, `Map`s.
-  Complexity in the model is untested code deciding test verdicts.
-- Put invariant checks in dedicated read-only commands (like
-  `SizeCommand` above) so every interleaving of mutating commands gets audited.
+  Preserve every observation needed by the claim, and validate the model too.
+- Check required invariants after each mutating command, as above. A generated
+  history need not include a read-only command after every mutation. Keep read
+  commands to test the public observation methods themselves.
 - Constrain command generation with `check`, not by filtering the
   command arbitrary — `fc.commands` already knows how to skip and shrink
   unexecuted commands.
+- Skipping a command with `check` does not test public rejection behaviour.
+  Include commands for invalid requests or empty states when the API defines
+  their outcomes. For relevant systems, include duplicates, retries, partial
+  completion and crash/recovery sequences. Observe safety and progress
+  separately; a state invariant alone does not establish liveness.
 - When a command's effect depends on system state (e.g. "select item
   at position p mod length"), resolve and record the concrete effect inside
   `run` so `toString` reports it.
@@ -173,3 +214,17 @@ Other scheduler helpers:
   preservation. For load-bearing state machines, mirror the invariant as a
   LemmaScript `//@ ensures` and keep the command suite as the fast regression
   net.
+
+## Sources
+
+The [scheduler documentation][scheduler] describes controlled resolution and
+the limits of `waitIdle`; use the installed 4.x API rather than adopting a
+newer preview implicitly. The [Raft investigation][raft] illustrates how
+implementation concurrency can violate assumptions in a protocol model. It does
+not establish that the affected Go implementation itself had been proved. The
+[Notional analysis][notional] motivates testing whether the property rejects
+the relevant bad state, rather than merely accepting good executions.
+
+[scheduler]: https://fast-check.dev/docs/advanced/race-conditions/
+[raft]: https://antithesis.com/blog/2026/finding-bugs-in-raft-implementations/
+[notional]: https://www.certora.com/blog/post-mortem-analysis-of-the-notional-finance-vulnerability

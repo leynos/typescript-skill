@@ -9,6 +9,25 @@ does not show, the discrepancy is stated.
 Grep counts are approximate and exclude `node_modules`, build output, and
 worktrees. "Lock" means the version resolved in `bun.lock`.
 
+## Verification guidance sources, 2026-12-03
+
+The local corrections to the imported verification skills retain their tool
+baselines. They do not update the estate observations dated above.
+
+- `skills/lemmascript/references/workflow.md` checks batch selection against
+  LemmaScript 0.5.22, commit `46ba07fb624d329374b4fc4219428d8a19226daa`, in
+  `tools/src/lsc.ts`, `tools/check.sh` and `tools/src/dafny-commands.ts`.
+  `references/annotations.md` uses that commit's `SPEC.md` and `DESIGN.md` for
+  numeric, representation and external-call semantics.
+- `skills/fast-check/references/arbitraries.md` checks the 4.10.2 baseline,
+  commit `c77afa8277a67250d798c52e61343b8ed5fd268b`, against the integer,
+  natural, string and mixed-object generators, runner configuration and
+  interruption plugin under `packages/fast-check/src/`.
+- Both references link the primary failure reports selected from
+  [formalverification.fail](https://formalverification.fail/). Those cases
+  motivate domain, property-sensitivity and runtime-boundary guidance; they do
+  not establish defects in the estate's applications.
+
 ## Summary
 
 | Repository            | Role in the catalogue                            | TypeScript                | Strictness                               | Lint owners                                        | Tests                                           |

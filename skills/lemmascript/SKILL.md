@@ -23,19 +23,18 @@ behaviour, and cross-file calls are axiomatized rather than body-verified.
 UI/I/O/auth/clock/adapter code is trusted unless separately covered. Think
 "Verus is to Rust as LemmaScript is to TypeScript".
 
-Where fast-check samples inputs and can only find bugs, LemmaScript proves
-properties for every input. It costs far more effort per property, so reserve
-it for load-bearing logic; use the `fast-check` skill for the broad regression
-net beneath the proofs.
+Where fast-check samples inputs, LemmaScript proves the stated properties for
+inputs admitted by the preconditions in its model. Reserve the extra proof
+effort for load-bearing logic; keep the `fast-check` regression net beneath it.
 
 ## When to apply
 
-Apply when a property must hold unconditionally and a violation is severe:
-invariant preservation across a state machine's actions, conservation ("money
-never leaks"), soundness and completeness of a decision procedure, security
-predicates (path-traversal containment, open-redirect exclusion,
-permission-gate correctness), parser conservation, or bounded-resource
-guarantees (no overbooking, rate-limit bounds).
+Apply when a property needs a proof within an explicit domain and a violation
+is severe: invariant preservation across a state machine's actions,
+conservation ("money never leaks"), soundness and completeness of a decision
+procedure, security predicates (path-traversal containment, open-redirect
+exclusion, permission-gate correctness), parser conservation, or
+bounded-resource guarantees (no overbooking, rate-limit bounds).
 
 Do not apply to code outside the supported fragment (heavy `async`,
 `this`-dispatch, closures over mutable state, regex, real I/O), to
@@ -65,7 +64,6 @@ Annotate the function, then generate and verify:
 ```typescript
 export function firstIndexOf(arr: number[], target: number): number {
   //@ verify
-  //@ requires arr.length > 0
   //@ ensures \result >= -1 && \result < arr.length
   //@ ensures \result === -1 ==> forall(k: nat, k < arr.length ==> arr[k] !== target)
   //@ ensures \result >= 0 ==> arr[\result] === target
@@ -82,6 +80,8 @@ export function firstIndexOf(arr: number[], target: number): number {
 }
 ```
 
+The empty array is admitted and returns `-1`; do not exclude it to ease proof.
+
 ```sh
 npx --yes --package=lemmascript@0.5.22 -- lsc gen   --backend=dafny src/find.ts   # generate artefacts
 npx --yes --package=lemmascript@0.5.22 -- lsc check --backend=dafny src/find.ts   # generate + verify
@@ -97,9 +97,9 @@ Key pieces:
 - `//@ invariant` and `//@ decreases` go at the top of the loop body.
 - Pure functions (no loops, no mutation) are callable from other
   functions' specs; `//@ pure` forces the classification.
-- Unmodellable calls are handled by `//@ extern` (deterministic
-  axiom), `//@ havoc` (nondeterministic value), or file-level `//@ autohavoc`
-  (abstract everything unmodellable, soundly).
+- Unmodellable calls can use `//@ extern` (deterministic axiom), `//@ havoc`
+  (nondeterministic value), or `//@ autohavoc`. Review the discarded calls and
+  contracts: these abstractions do not verify the omitted behaviour.
 
 The complete annotation surface, the spec expression language, and the semantic
 gotcha list live in [`references/annotations.md`](references/annotations.md).
@@ -110,10 +110,11 @@ gotcha list live in [`references/annotations.md`](references/annotations.md).
 regeneratable — never edit) and `foo.dfy` (source of truth — add helper lemmas,
 ghost predicates, `assert` nudges here). The diff between them must be
 **additions only**; `lsc check` enforces this. After editing the TypeScript, run
-`regen` (never delete and `gen` fresh — that discards every proof). When Dafny
-complains, the fix belongs either in the `.ts` (tighten `requires`, weaken
-`ensures`, add `invariant`/`decreases`) or in the `.dfy` (helper lemma, ghost
-predicate, assert).
+`regen` (never delete and `gen` fresh — that discards every proof). Diagnose
+whether the implementation, proof, model or contract is wrong. Preserve the
+reviewed domain and promises during proof repair. A stronger `requires` or
+weaker `ensures` changes the specification: justify it from requirements and
+real callers, and retain the original counterexample or explicit exclusion.
 
 The full workflow — backend choice, Lean's four-file scheme, proof debugging
 flags, CI wiring, and brownfield strategy — lives in
@@ -122,12 +123,11 @@ flags, CI wiring, and brownfield strategy — lives in
 ## Anti-patterns
 
 - **Reaching for `//@ assume` to silence a failure.** It tells the
-  prover to trust the obligation unconditionally; the proof stops meaning
-  anything. Restructure, or prove a helper lemma. Its one sanctioned use is
-  constraining a deliberately `havoc`ed value.
+  prover to trust the obligation. After `havoc` it still needs a verified
+  callee guarantee, runtime enforcement, or an explicitly conditional claim.
 - **Refactoring production code "for clarity" during brownfield
-  verification.** In-place verification is the point; an unchanged diff is the
-  evidence the verified code is the shipped code.
+  verification.** Prefer in-place annotation. An unchanged source establishes
+  identity, not that extraction preserves every runtime behaviour.
 - **Editing `.dfy.gen`.** It is regenerated; changes vanish. Edit the
   `.dfy`.
 - **Deleting `.dfy` files to "start clean".** Proof work lives there;
@@ -145,8 +145,10 @@ flags, CI wiring, and brownfield strategy — lives in
   proved, and which surrounding layers (UI, I/O, auth, clock) are trusted. Case
   studies do this plainly; follow suit.
 - **Track verified files in `LemmaScript-files.txt`** (one file per
-  line, optional per-file timeout and flags) so `tools/check.sh` and CI verify
-  them; copy hono-lemmascript's GitHub Actions workflow as the template.
+  line, optional timeout and flags). For acceptance, run the pinned package's
+  `lsc check --backend=dafny --slow`, or `tools/check.sh dafny-slow` from its
+  checkout. Ordinary batch checking skips proving entries above 60 seconds.
+  Reconcile expected functions and backends; `--slow` does not select them.
 - **Start small in brownfield code**: pure helpers, predicates,
   parsers without I/O. Grow towards the invariant-bearing core.
 - **Keep fast-check properties alongside proofs.** They run in the
@@ -155,6 +157,18 @@ flags, CI wiring, and brownfield strategy — lives in
 - **Land toolchain fixes separately.** When the tech preview needs a
   patch (unsupported method, missed narrowing), fix `LemmaScript/tools/src/` in
   its own PR.
+
+## Evidence for the claim
+
+State the intended behaviour, production entry point and admitted inputs or
+states in an existing proof comment or PR. Identify assumptions, abstractions
+and trusted code; establish their guarantees or keep the claim conditional. Use
+admissible witnesses for relevant boundaries and a meaningful wrong behaviour
+that the check must reject. A witness shows nonemptiness, not domain
+completeness. Record revision, tool/configuration, selected targets and actual
+outcomes; generated, skipped or unresolved work remains unverified. Connect
+separate models to production through a stated relation and focused runtime
+tests. See the workflow's acceptance and runtime-boundary guidance.
 
 ## Hard-won lessons
 
