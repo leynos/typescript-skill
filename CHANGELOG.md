@@ -39,3 +39,13 @@ follows [Common Changelog](https://common-changelog.org/).
 - GitHub Actions workflows: `Markdown lint`, and `Tests`, which installs every
   external tool the Makefile calls and runs the same gates as `make check`, with
   `tests/test_ci_workflow.py` holding the two in agreement.
+
+### Changed
+
+- Harden the imported verification guidance against false assurance while
+  retaining LemmaScript 0.5.22 and fast-check 4.x. The LemmaScript acceptance
+  recipe now runs slow manifest entries through the prover, preserves reviewed
+  contracts during proof repair, and distinguishes model assumptions from
+  runtime evidence. fast-check examples preserve generator domains, observe
+  stack values and ordering, and retain asynchronous completion and failures.
+  Both skills state the claim, domain, trust and actual checked outcomes.

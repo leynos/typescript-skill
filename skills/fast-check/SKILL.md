@@ -12,8 +12,8 @@ fast-check generates many random inputs against a property and shrinks any
 failing case to a minimal counter-example. It is the cheapest verification
 adversary for functions whose input space is too large to enumerate, and its
 command runner extends the same idea to stateful systems and race conditions.
-Where a property must hold for *all* inputs rather than all *sampled* inputs,
-escalate to formal proof with the `lemmascript` skill instead.
+When a property needs proof over a stated domain, use the `lemmascript` skill
+alongside these tests and account for its model and trusted boundaries.
 
 ## When to apply
 
@@ -25,11 +25,10 @@ with a simplified model across arbitrary operation sequences, or when async
 code may harbour race conditions that only surface under adversarial
 interleaving.
 
-Do not apply when the input space is small enough to enumerate exhaustively
-(write a table-driven test), when the property must hold unconditionally and
-the cost of a missed case is severe (use LemmaScript to prove it), or when each
-generated input performs heavy real I/O — slow runs starve the generator and
-the test finds nothing.
+Enumerate a small input space exhaustively with a table-driven test. For severe
+failure modes, add an appropriately scoped proof and retain runtime tests.
+Separate cheap pure properties from focused I/O scenarios so slow operations do
+not consume the entire exploration budget.
 
 ## Installation
 
@@ -84,10 +83,11 @@ wastes the run budget and degrades shrinking: a shrunk candidate that gets
 rejected cannot guide the shrinker, so the minimized counter-example is larger
 than it needs to be.
 
-The fix is to construct only valid values from the seed. Replace "draw an int,
-require it even" with "draw an int and double it"; replace "draw two values,
-require `a < b`" with "draw `b`, then map `a` into `[0, b)`". Before-and-after
-examples live in `references/arbitraries.md`.
+Construct valid values while preserving the intended domain. State the same
+bounds before and after a rewrite; a narrower generator is not merely a
+filtering optimization. Valid-only construction does not test public rejection
+of invalid inputs. Domain-preserving examples and boundary partitions live in
+`references/arbitraries.md`.
 
 ## Model-based (stateful) testing
 
@@ -145,8 +145,9 @@ Watch for stale 3.x idioms in existing suites and in generated code:
   structurally different reference: brute force, prior version, property
   predicate.
 - **Forgetting to `await fc.assert` on async properties.** The test
-  passes vacuously; enable `require-await`-style lint rules or use
-  `@fast-check/vitest` which handles it.
+  can finish before the property; enable
+  `@typescript-eslint/no-floating-promises` or use the runner binding. Retain
+  operation promises inside the property too.
 - **Lowering `numRuns` to make a flake go away.** If the property
   fails at 1000 runs but not 100, the test has found a bug.
 - **A model that mirrors the system.** Model-based testing compares
@@ -167,6 +168,19 @@ Watch for stale 3.x idioms in existing suites and in generated code:
 - **Validate each property with a deliberate mutation.** Break the
   production code, confirm the property fails with a useful shrunk input, then
   restore. StrykerJS automates this across the suite.
+
+## Evidence for the claim
+
+State the intended behaviour, production entry point and admitted input/state
+domain in an existing test comment or PR. Identify generator exclusions,
+abstractions and trusted code; establish assumptions or keep the claim
+conditional. Include relevant boundary witnesses and challenge important
+properties with a wrong behaviour. A witness does not establish full coverage.
+Record revision, tool/configuration, selected tests and actual outcomes.
+Distinguish sampled success, skipped work and interrupted exploration; require
+the intended budget for an ordinary acceptance run. `fc.check` returns property
+failures in details; custom reporters must propagate them. See the references
+for domain, completion and runtime-model checks.
 
 ## Hard-won lessons
 

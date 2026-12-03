@@ -118,12 +118,14 @@ TypeScript 7.0.2 with Bun 1.4.3.
   scheduler for races, 4.x versus 3.x idioms, replay, CI tiering. Owner:
   `typescript-verification`. Source: `agent-helper-scripts` `skills/fast-check`
   (merged 2026-08-14, PR #25; copied 2026-10-16). Line envelope: 230.
-  References: `arbitraries.md`, `model-based-testing.md`.
+  References: `arbitraries.md`, `model-based-testing.md`. Local assurance
+  corrections dated 2026-12-03 retain the 4.x baseline, checked against 4.10.2.
 - `lemmascript` — `//@` annotations, the Dafny and Lean backends, the edit
   loop, trusted boundaries, brownfield strategy. Owner:
   `typescript-verification`. Source: `agent-helper-scripts`
   `skills/lemmascript` (merged 2026-08-14, PR #25; copied 2026-10-16). Line
-  envelope: 230. References: `annotations.md`, `workflow.md`.
+  envelope: 230. References: `annotations.md`, `workflow.md`. Local assurance
+  corrections dated 2026-12-03 retain the 0.5.22 pin; see ADR 0003's amendment.
 
 - `zod4-typescript` — Zod 4 schemas, parsing, errors, inference, the Zod 3
   migration traps, `zod/mini`, codecs, and JSON Schema. Owner:
