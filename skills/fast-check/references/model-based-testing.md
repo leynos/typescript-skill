@@ -151,8 +151,11 @@ test("queue loses no items under concurrent producers", async () => {
         s.schedule(Promise.resolve("b")).then(() => q.put(2)),
       ];
 
-      // Retain completion and propagate producer failures to the property.
-      await s.waitFor(Promise.all(producers));
+      // Let both producers settle, then propagate any failure to the property.
+      const results = await s.waitFor(Promise.allSettled(producers));
+      for (const result of results) {
+        if (result.status === "rejected") throw result.reason;
+      }
 
       // Producer order is adversarial, so assert that no item is lost.
       expect(q.drain().sort((a, b) => a - b)).toEqual([1, 2]);
@@ -162,12 +165,13 @@ test("queue loses no items under concurrent producers", async () => {
 ```
 
 This example assumes `AsyncQueue.put` returns a promise for the complete
-operation and `drain` returns the settled contents. Retaining those promises
-fixes completion and error propagation; it does not control the queue's
-internal interleavings. Identify which boundaries need scheduler-controlled
-seams. Scheduling an already-running promise controls when its result becomes
-available, not every mutation or external I/O inside it. Detached internal work
-needs its own completion contract.
+operation and `drain` returns the settled contents. Waiting for
+`Promise.allSettled` keeps the scheduler driving until both producers settle,
+and rethrowing the rejection preserves failure reporting. This still does not
+control the queue's internal interleavings. Identify which boundaries need
+scheduler-controlled seams. Scheduling an already-running promise controls when
+its result becomes available, not every mutation or external I/O inside it.
+Detached internal work needs its own completion contract.
 
 Waiting primitives (4.2+):
 
