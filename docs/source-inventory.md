@@ -9,10 +9,11 @@ does not show, the discrepancy is stated.
 Grep counts are approximate and exclude `node_modules`, build output, and
 worktrees. "Lock" means the version resolved in `bun.lock`.
 
-## Verification guidance sources, 2026-12-03
+## Verification guidance sources, 2026-12-03 (historical)
 
-The local corrections to the imported verification skills retain their tool
-baselines. They do not update the estate observations dated above.
+The first local corrections retained their original tool baselines. The
+2026-12-06 refresh below supersedes the LemmaScript pin and the Simulacat
+validation observation; the remaining estate observations retain their dates.
 
 - `skills/lemmascript/references/workflow.md` checks batch selection against
   LemmaScript 0.5.22, commit `46ba07fb624d329374b4fc4219428d8a19226daa`, in
@@ -27,6 +28,39 @@ baselines. They do not update the estate observations dated above.
   [formalverification.fail](https://formalverification.fail/). Those cases
   motivate domain, property-sensitivity and runtime-boundary guidance; they do
   not establish defects in the estate's applications.
+
+## Contract and toolchain refresh, 2026-12-06
+
+- **LemmaScript 0.6.18.** The [npm registry metadata][lemma-package] reports
+  0.6.18 as the highest published non-prerelease version and the `latest` tag,
+  published on 2026-12-01. Its `gitHead` and `v0.6.18` tag identify commit
+  `125e9a975acd329da97d20de208ff3748cba331b`. Reviewed paths: `package.json`,
+  `SPEC.md`, `SPEC_DAFNY.md`, `SPEC_LEAN.md`, `tools/src/lsc.ts`,
+  `tools/src/dafny-commands.ts` and `.github/workflows/verify.yml`. The package
+  is not a beta SemVer release; the project still describes its maturity as
+  Tech Preview. Current guidance pins 0.6.18 and preserves the earlier
+  acceptance, non-vacuity and runtime-correspondence corrections.
+- **Simulacat Core.** At main
+  `18f195bbbe2601cfe38d7b3e1b0a5f94b3449e62`, [package.json][sim-package]
+  requires Zod `^4.6.7`.
+  `src/store/entities/{ref,repository,issue,installation}.ts`,
+  `src/store/entities.ts`, `src/store/keys.ts`, `src/rest/utils.ts` and
+  `src/graphql/converters/repository.ts` expose the parse/default/key
+  boundaries. The [fixture plan][sim-plan] at
+  `a2a1807fa9c109bd5b7de48b47eb81766d86f02b` still specifies Zod 3 and
+  LemmaScript 0.6.10. Those instructions are stale; they are evidence for
+  revision reconciliation, not catalogue recommendations.
+- **Zod boundary evidence.** The executable catalogue examples pin 4.6.7 and
+  exercise output defaults versus input prefaults, optional defaults, nested
+  override rejection, login length and canonical relationships. API sources are
+  the [migration guide][zod-migration] and [schema API][zod-api]. This targeted
+  refresh does not claim to re-audit every imported Zod example.
+
+[lemma-package]: https://registry.npmjs.org/lemmascript/0.6.18
+[sim-package]: https://github.com/leynos/simulacat-core/blob/18f195bbbe2601cfe38d7b3e1b0a5f94b3449e62/package.json
+[sim-plan]: https://github.com/leynos/simulacat-core/blob/a2a1807fa9c109bd5b7de48b47eb81766d86f02b/docs/execplans/1-3-2-actor-aware-fixture-builders.md
+[zod-migration]: https://zod.dev/v4/changelog
+[zod-api]: https://zod.dev/api
 
 ## Summary
 
@@ -174,8 +208,9 @@ _Table 1: The six repositories at a glance._
 - **Tests.** Bun test with `--max-concurrency=1`, Cucumber steps through
   `@aboviq/bun-test-cucumber`, fast-check in four files. No `.test-d.ts`,
   contrary to the design brief.
-- **Validation.** zod 3 for the initial store, entity builders, and the
-  OpenAPI document.
+- **Validation (2026-10-16 observation).** Zod 3 covered the initial store,
+  entity builders and OpenAPI document. The 2026-12-06 refresh above supersedes
+  this version: current main uses Zod 4.
 
 ## digitalpuddle
 

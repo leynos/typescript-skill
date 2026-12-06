@@ -120,7 +120,7 @@ typecheck: prepare ## Type-check the test suite
 examples-install: ## Install the pinned TypeScript used by the example gate
 	$(BUN) install --frozen-lockfile --cwd $(EXAMPLES)
 
-examples: examples-install ## Type-check the positive examples and diagnostics fixtures
+examples: examples-install ## Type-check examples and execute schema-contract checks
 	cd $(EXAMPLES) && $(BUN) run check
 
 test: prepare ## Run the test suite

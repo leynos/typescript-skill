@@ -12,10 +12,11 @@ examples and an obvious property. Do not insert a selector ceremony between a
 clear, cheap invariant and a ten-line `fc.assert`; load `fast-check` directly
 for that case.
 
-The tools here answer different questions. They form an escalation map, not a
-single scale from weak to strong.
+The tools answer different questions. Plan proofs alongside tests for
+tractable, consequential kernels; unfamiliar tooling or a small algorithm is
+not a reason to avoid proving a contractual invariant.
 
-## Before escalating
+## Choose complementary evidence
 
 - One named scenario, exact output, or finite normative table belongs in
   `typescript-testing`.
@@ -72,16 +73,23 @@ comparison and common mis-applications.
 - Determinism is a precondition. Model-based tests, scheduled runs, and proofs
   all need the code's clock, randomness, and identifiers injected.
 
-## Layering rule
+## Evidence layers
 
-Climb only when the layer below is clean; bugs found higher up are harder to
-diagnose.
+Use the layers together. An early proof spike can expose a contradictory
+normalization or allocation contract before fixtures and integration code are
+written. Do not postpone feasibility until every lower-numbered layer is done.
 
 1. Types and compile-time tests close the shapes the compiler can see.
 2. Named examples and tables anchor concrete expectations.
 3. `fast-check` widens inputs; a scheduled run shakes the interleaving.
 4. Mutation testing checks that the suite can fail.
 5. LemmaScript proves the load-bearing kernel for every input.
+
+Keep production-domain guards connected to proof preconditions. Prefer the
+production function as the target, use the latest verified non-prerelease
+LemmaScript version with exact pins, and preserve the reviewed specification
+while repairing a failed proof. Escalate concrete tool limitations with
+evidence.
 
 ## What none of them establish
 
@@ -99,7 +107,9 @@ diagnose.
 - A direct invariant routed through several documents before anyone writes
   the obvious `fc.assert`.
 - A property that filters most inputs; construct valid data instead.
-- A model that mirrors the implementation; it proves nothing.
+- A test oracle copied from the implementation; it adds little independent
+  evidence. A formal refinement proof against a specification has a different
+  role and still needs a reviewed semantic contract.
 - A shrunk counter-example left as a seed in a comment instead of promoted to
   a named test.
 - A `.test-d.ts` file nothing compiles.

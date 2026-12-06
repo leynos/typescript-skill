@@ -9,7 +9,8 @@ metadata:
 
 # Zod 4 for TypeScript
 
-Zod 4 is the current stable release (latest: 4.3.x). It ships three packages
+This guide targets Zod 4; check the consuming lockfile for its exact release.
+Boundary examples are checked against 4.6.7 on 2026-12-06. It ships three APIs
 from a single `zod` install: `zod` (classic), `zod/mini` (tree-shakable), and
 `zod/v4/core` (for library authors). TypeScript ≥5.5 and `strict: true` in
 tsconfig are hard requirements.
@@ -41,7 +42,9 @@ import * as z from "zod";
 >     `z.xor`, branded types, `zod/mini`, library authoring via `zod/v4/core`
 >
 > For codec recipes, JSON Schema options, and `zod/mini` API mappings, see the
-> `references/` directory.
+> `references/` directory. For migration consistency, normalization, fixture
+> defaults and runtime override protection, read
+> [schema contracts](../typescript-boundaries-and-validation/references/schema-contracts.md).
 
 ## §1 Defining schemas
 
@@ -123,9 +126,9 @@ const WithName2 = z.object({ ...Base.shape, name: z.string() });
 const WithAge = Base.safeExtend({ age: z.int() });
 ```
 
-**⚠ Zod 3 trap:** `.extend()` on a refined schema now throws if you overwrite
-existing properties. Use `.safeExtend()` to add new properties preserving
-refinements, or rebuild from `.shape`.
+**⚠ Zod 3 trap:** use `.safeExtend()` when extending a refined schema. Spreading
+`.shape` rebuilds the fields, not the object-level refinements; carry those
+invariants forward explicitly and test them.
 
 ### Enums
 
@@ -502,7 +505,8 @@ parsing functions. The `"zod/v4/core"` subpath is a permanent, stable permalink.
 2. **`z.strictObject()` at API boundaries** to catch unexpected fields.
 3. **Codecs for serialization boundaries** — API responses, form data, env vars.
 4. **`.meta()` and registries** to drive JSON Schema / OpenAPI generation.
-5. **Shape spread over `.extend()`** for best tsc performance in large schemas.
+5. **Shape spread for large schemas** only when object-level refinements are
+   preserved explicitly; use `.safeExtend()` for refined schemas.
 6. **`.safeParse()` over `.parse()`** in user-facing paths — avoid try/catch
    for expected validation failures.
 7. **`z.prettifyError()` for humans; `z.treeifyError()` for programmatic

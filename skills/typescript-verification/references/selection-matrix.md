@@ -1,8 +1,9 @@
 # Verification selection matrix
 
-Use this after the testing hierarchy has ruled out a named example, a finite
-table, and an obvious lightweight property. The matrix chooses an escalation
-target; it is not a reason to escalate.
+Use this to match each required claim to evidence. A named regression can
+coexist with a proof of the same function. Plan a proof early for a tractable
+contract that must hold throughout an admitted domain; tests remain its
+complement rather than a prerequisite for investigating proof feasibility.
 
 ## At a glance
 
@@ -30,8 +31,8 @@ _Table 1: The approaches compared._
 - "The bug depends on which promise resolves first." → `fast-check` scheduler.
 - "Tests pass; I do not trust that they would catch a defect." → Mutation
   testing on the modules that matter.
-- "A violation would be severe, the function is pure, and sampling is not
-  enough." → LemmaScript, with the property kept beneath it.
+- "A consequential kernel has a tractable universal contract." → LemmaScript,
+  with runtime properties and integration checks alongside it.
 
 ## When to leave the cluster
 
@@ -56,7 +57,8 @@ _Table 1: The approaches compared._
 ## Determinism fences
 
 Model-based tests, scheduled runs, and proofs need the system under test to be
-deterministic given its inputs. Inject the clock, the random source, and the
-identifier allocator; forbid `Date.now()` and `Math.random()` in the core with
-a lint rule; and run the same-seed double-run gate so a leak is caught early.
-Route the design to `typescript-data-and-state`.
+deterministic given their stated inputs and initial policy state. Inject the
+sampled clock/random values or explicitly model the mutable sources. Audit
+defaults and transforms, and compare repeated production runs including parsed
+state. A seed and injected wall-clock function alone do not imply
+replayability. Route the design to `typescript-data-and-state`.

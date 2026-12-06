@@ -66,3 +66,19 @@ guidance; they are not a wholesale rewrite or a toolchain upgrade.
 Re-imports must preserve these corrections or demonstrate that the new upstream
 content supplies equivalent guidance. The dated source inventory and each
 skill's reference sources record the pinned upstream evidence.
+
+## Amendment: schema contracts and LemmaScript refresh, 2026-12-06
+
+The Simulacat fixture-plan review exposed stale dependency assumptions,
+normalization identity loss, shallow extension-field restrictions and implicit
+defaults. The catalogue now owns reusable boundary and fixture-builder guidance
+for those cases, with executable examples against Zod 4.6.7. The Zod import
+links to that guidance and corrects its stale latest-version and refined-shape
+composition advice; it is not replaced wholesale.
+
+The LemmaScript import advances to the verified non-prerelease 0.6.18 package.
+Its CLI, model and additions-check guidance is reconciled against the published
+commit while retaining the 2026-12-03 assurance corrections. The project-wide
+Tech Preview label does not authorize avoiding tractable production proofs.
+Re-imports must preserve both amendments or supply equivalent tested guidance.
+The existing ownership and line envelopes remain unchanged.

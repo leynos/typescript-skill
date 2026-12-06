@@ -1,6 +1,6 @@
 # LemmaScript annotations, spec language, and gotchas
 
-Condensed from [SPEC.md at the 0.5.22 pin][spec]. All annotations are comments
+Condensed from [SPEC.md at the 0.6.18 pin][spec]. All annotations are comments
 beginning `//@` (followed by a space) in ordinary TypeScript.
 
 ## Contents
@@ -22,7 +22,7 @@ _Table 1: File selection and abstraction directives._
 | Annotation          | Meaning                                                                                                                                                                                              |
 | ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `//@ backend dafny` | Restrict the file to one backend. Files are silently skipped when `lsc` runs with a different `--backend`. Required for Dafny-only features (classes, `havoc`, `assume`, `perm`, bitwise encodings). |
-| `//@ safe-slice`    | Give two-arg `slice(lo, hi)` JavaScript clamping semantics via a `SafeSlice` helper. Without it, slices require provable `0 <= lo <= hi <= length`.                                                  |
+| `//@ safe-slice`    | Enable JavaScript clamping for array `slice` through `SafeSlice`; also available as `safe-slice` in `lemmascript.json`. Otherwise establish the generated bounds obligations.                        |
 | `//@ autohavoc`     | Abstract every unmodellable expression in the file to a nondeterministic value (Dafny only; see below).                                                                                              |
 
 ### Function contracts (before the first statement of the body)
@@ -52,10 +52,10 @@ _Table 3: Loop invariants and termination annotations._
 
 _Table 4: Purity and external contracts._
 
-| Annotation   | Meaning                                                                                                                                                                                                                                                                                                      |
-| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `//@ pure`   | Force pure classification so the function is callable from other functions' specs. If the body cannot be auto-converted, Dafny emits `function by method` with an **empty spec body that is a parse error until you hand-write it in the `.dfy`** (regen preserves it). Lean rejects non-convertible bodies. |
-| `//@ extern` | Body-less axiom: signature plus any `requires`/`ensures`, body skipped. Emits `function {:axiom}`. Deterministic and extensional (`f(x) == f(x)` holds — unlike havoc). Dotted form `//@ extern fs.readFileSync` axiomatizes a library call; pair with a body-less `declare function` carrying the contract. |
+| Annotation   | Meaning                                                                                                                                                                                                                                                                                                       |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `//@ pure`   | Force pure classification for use in specifications. If Dafny cannot auto-convert the body, it emits `function by method` delegating to a bodyless spec stub. Add the stub body in `.dfy` and prove correspondence; an uninterpreted stub does not establish the result. Lean rejects non-convertible bodies. |
+| `//@ extern` | Assumed contract; body skipped. Defaults to a deterministic `function {:axiom}`. A separate `//@ impure` or `extern-default: impure` selects a per-call method model. Dotted form names a library call. Neither model proves the callee or its effects.                                                       |
 
 ### Statement-level annotations (before any statement)
 
@@ -79,7 +79,11 @@ values without adding assumptions; it can introduce spurious failures. It does
 not establish behaviour that the model omits. Calls with a `requires` (a
 _sink_) are retained so their preconditions are checked; discarded calls are
 reported. Review that report and all relevant sinks. An uncontracted dangerous
-call can disappear from the claim.
+call can disappear from the claim. Do not use abstraction to erase the semantic
+kernel or the property the task requires you to prove. Set
+`"unread-annotations": "error"` for accepted proof sources so misplaced
+contracts do not remain warnings; still check target selection and excluded
+declarations.
 
 ## Spec expression language
 
@@ -106,7 +110,7 @@ Most everyday string, array, map, set, and `Math` operations are modelled:
 non-empty separator),
 `arr.map/filter/every/some/ includes/indexOf/findIndex/flat/join/sort/concat`,
 spreads (`[...a, x]`), `m.get/set/has/delete/size`, `s.has/add/delete/size`,
-`Math.abs/min/max/floor/ceil`, `Math.max(...arr)` (requires non-empty), and
+`Math.abs/min/max/floor/ceil/trunc/round`, `Math.max(...arr)` (non-empty), and
 template literals. `arr.sort(cmp)` is axiomatized as a sorted permutation and
 requires `cmp` to be a total preorder.
 
@@ -114,10 +118,12 @@ requires `cmp` to be a total preorder.
 
 - **Types**: `number` → `int` (or `nat` via `//@ type`), `bigint` →
   `int`, `boolean`, `string`, `T[]` → `seq`, `Map`/`Record` → `map`, `Set` →
-  `set`, `T | undefined` and `T | null` → `Option`, tuples → `seq`, interfaces
-  and object types → datatypes, discriminated unions → `datatype`/`inductive`,
-  string-literal unions → enum-like (members must be valid identifiers:
-  `"Add"`, not `"+"`). `unknown` maps to `int` — avoid it.
+  `set`, `T | undefined` and `T | null` → `Option`; both sentinels together use
+  `Nullish`. Heterogeneous tuples use native tuples; homogeneous tuples use
+  sequences. Interfaces/objects become datatypes, discriminated unions become
+  `datatype`/`inductive`, and string-literal unions get generated constructors,
+  including non-identifier strings. `unknown` maps to `int`; do not mistake it
+  for a faithful model of arbitrary runtime data.
 - **Statements**: `let`/`const`, assignment (including `arr[i] = v`,
   compound assigns, `++`/`--`), `if`/`else`, `while`, C-style `for`, `for-of`
   (desugared to an indexed loop with an automatic bound invariant), `break`,
@@ -134,15 +140,17 @@ requires `cmp` to be a total preorder.
   mutable state, `any`, `eval`, dynamic property access, regex, `JSON.parse`,
   I/O, crypto (handle the last group via `extern`/`havoc`/`autohavoc`).
   Statement-block lambdas that cannot flatten to an expression are rejected.
+  Live alias mutation of value-modelled collections is rejected; read-only
+  sharing, dead-source moves and explicit clones have separate supported rules.
 
 ## Purity
 
 A function is auto-classified pure when its body has no loops, no mutable
 `let`, and calls only pure functions. Pure functions emit as Dafny `function`s
 / Lean `Pure` namespace `def`s and are the only functions callable from specs.
-On the Lean backend, pure defs are **total** — `requires` clauses are dropped
-from the `Pure` def, so they must accept any input (they get called from
-runtime checks).
+Inspect the emitted backend obligations when forcing purity; changing the
+classification does not itself prove the function implements its specification
+or justify omitted runtime behaviour.
 
 ## Gotchas
 
@@ -152,8 +160,9 @@ runtime checks).
    built with `new Map()` and returned as a `Record` verifies yet fails at
    runtime — wrap with `Object.fromEntries(result)` (an identity in the model,
    a real conversion at runtime).
-3. **`return` inside a loop** works on Dafny but not on Lean —
-   restructure to `break` + result variable + `//@ done_with`.
+3. **Early loop returns** work natively on Dafny. Lean lowers supported
+   outer-loop returns to a result variable and `break`, requiring an explicit
+   `//@ done_with`; nested or unsupported shapes need deliberate restructuring.
 4. **Short-circuit is lost when method calls are lifted** out of
    `&&`/`||`: both sides execute in the model.
 5. **Class array-field mutation**: after `this.arr[i] = v`, an
@@ -162,13 +171,20 @@ runtime checks).
 6. **Uninitialized `let x: T;`** gets a type-appropriate default for
    collections/options/primitives; other types will not compile — initialize,
    or annotate `T | undefined`.
-7. **Cross-file calls are automatically axiomatized**: callees in
-   other files emit as `function {:axiom}` carrying their source `requires`/
-   `ensures`. Their bodies are _not_ verified from this file — verify them in
-   their own file if they matter.
-8. **Bitwise operators** are arithmetic encodings with literal RHS
-   only (`x >> 32n` → division, `x & mask` only when `mask + 1` is a power of
-   two). Dafny only.
+7. **Cross-file calls use assumed contracts**: the default is a deterministic
+   function axiom, with an impure method model available through configuration
+   or source annotations. Bodies are not verified from the caller file. Verify
+   consequential callees as accepted targets and audit transitive assumptions.
+8. **Bitwise operations** use restricted mathematical encodings. Check the
+   pinned backend's supported operand types and bounds rather than assuming
+   arbitrary JavaScript number coercion or signed 32-bit behaviour.
+9. **Strings default to Unicode scalars.** JavaScript uses UTF-16 code units.
+   For JavaScript-compatible indexing, slicing and length, set both
+   `"string-semantics": "javascript-utf16"` and `"dafny-library": "local"`.
+   Imports must agree on the string model. The default excludes unpaired
+   surrogates and can disagree on emoji. In both profiles, case-conversion
+   specifications constrain ASCII inputs only; enforce that restriction or
+   retain a conditional claim.
 
 ## Connect model assumptions to runtime
 
@@ -183,16 +199,22 @@ existing proof comment or PR rather than creating another mandatory document.
   `bigint` logic, or state that the claim covers mathematical arithmetic only.
   Exercise safe-integer thresholds, signed division/remainder and rejected
   fractions, `NaN` and infinities at the real boundary where relevant.
+- **Strings and normalization:** select the runtime-compatible model or guard
+  the admitted domain. Test supplementary characters and unpaired surrogates
+  where accepted, whitespace and repeated namespace-looking prefixes. Proving
+  idempotence does not prove that distinct accepted identities remain distinct;
+  specify collision policy and prove the intended relation separately.
 - **Runtime representation:** a type assertion does not convert a `Map` to a
   `Record`. Check the actual return shape and `Object.fromEntries` boundary.
   Explain which behaviour a `declare-type` shadow preserves and what it omits.
 - **External calls:** verify relevant callee bodies in their own accepted
   targets, including transitive assumptions, or keep the dependency
-  conditional. In 0.5.22 externs are deterministic. Clocks, randomness and
-  changing external state cannot inherit that guarantee merely because their
-  explicit arguments match. Use a justified per-call nondeterministic
-  abstraction where suitable; newer impure-extern facilities require a version
-  change.
+  conditional. Externs remain deterministic by default in 0.6.18. For clocks,
+  randomness or changing external state, use `//@ impure` next to `//@ extern`
+  or `"extern-default": "impure"` with justified contracts. This admits varying
+  return values, but is not a model of arbitrary state effects, exceptions or
+  concurrent interference. Cross-file calls inherit the effective default and
+  explicit purity overrides; inspect both caller and callee configuration.
 - **Control flow and side effects:** inspect lifted calls and skipped code.
   A result-value abstraction alone does not represent omitted state changes,
   exceptions or concurrency. Verify the retained control-flow claim and test
@@ -205,13 +227,15 @@ proof of compiler correctness or refinement over the entire domain.
 
 ## Sources
 
-The pinned [specification][spec] and [number-model rationale][design] define
-the semantics above. The [HACL* maintainer account][hacl] motivates independent
-specification review and tests of wrappers; the
-[Lean native-evaluation disclosure][native] illustrates disagreement between
-logical and compiled operations across an additional trusted boundary.
+The pinned [specification][spec], [Dafny model][dafny] and
+[number-model rationale][design] define the semantics above. The
+[HACL* maintainer account][hacl] motivates independent specification review and
+tests of wrappers; the [Lean native-evaluation disclosure][native] illustrates
+disagreement between logical and compiled operations across an additional
+trusted boundary.
 
-[spec]: https://github.com/midspiral/LemmaScript/blob/46ba07fb624d329374b4fc4219428d8a19226daa/SPEC.md
-[design]: https://github.com/midspiral/LemmaScript/blob/46ba07fb624d329374b4fc4219428d8a19226daa/DESIGN.md
+[spec]: https://github.com/midspiral/LemmaScript/blob/125e9a975acd329da97d20de208ff3748cba331b/SPEC.md
+[dafny]: https://github.com/midspiral/LemmaScript/blob/125e9a975acd329da97d20de208ff3748cba331b/SPEC_DAFNY.md
+[design]: https://github.com/midspiral/LemmaScript/blob/125e9a975acd329da97d20de208ff3748cba331b/DESIGN.md
 [hacl]: https://pereq.eu/blog/strengths-and-limitations/
 [native]: https://blog.trailofbits.com/2026/09/09/a-proof-of-fermats-last-theorem-that-fits-the-margin/

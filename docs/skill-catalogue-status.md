@@ -125,13 +125,16 @@ TypeScript 7.0.2 with Bun 1.4.3.
   `typescript-verification`. Source: `agent-helper-scripts`
   `skills/lemmascript` (merged 2026-08-14, PR #25; copied 2026-10-16). Line
   envelope: 230. References: `annotations.md`, `workflow.md`. Local assurance
-  corrections dated 2026-12-03 retain the 0.5.22 pin; see ADR 0003's amendment.
+  corrections dated 2026-12-03 are retained by the 2026-12-06 upgrade to
+  0.6.18. See the dated source inventory and ADR 0003 amendments.
 
 - `zod4-typescript` — Zod 4 schemas, parsing, errors, inference, the Zod 3
   migration traps, `zod/mini`, codecs, and JSON Schema. Owner:
   `typescript-boundaries-and-validation`. Source: `agent-helper-scripts`
   `skills/zod4-typescript` as of 2026-10-16. Line envelope: 540. References:
-  `zod-mini-mapping.md`, `codec-recipes.md`, `json-schema-options.md`.
+  `zod-mini-mapping.md`, `codec-recipes.md`, `json-schema-options.md`. The
+  2026-12-06 boundary refresh links the owner's `schema-contracts.md` and
+  executable examples against 4.6.7; it retains the imported API guide.
 - `effect-v4` — Effect 4.x house style, the v3 reflexes that break, the
   package and import map, and the per-module rename tables. Owner:
   `typescript-errors-and-outcomes`. Source: `effect-v4.skill` bundle built
@@ -177,18 +180,20 @@ TypeScript 7.0.2 with Bun 1.4.3.
   rule names against `biome rage` output at the next import.
 - **Example gate.** `examples/package.json` pins TypeScript 7.0.2. Bump it
   with `typescript-7-transition`'s review date and re-run `make examples`.
-- **`zod4-typescript`** describes Zod 4.3.x. Recheck the `zod/mini` mapping
-  and the JSON Schema options when Zod 4.4 or 5 ships (npm showed 4.6.7 on
-  2026-10-16; the skill's examples still apply but the "latest" line is stale).
+- **`zod4-typescript`** retains the imported API material and dated feature
+  floors. Boundary semantics are tested with 4.6.7; recheck the Mini and JSON
+  Schema references when upgrading their consumed release. No undated "latest"
+  claim determines a consuming project's version.
 - **`effect-v4`** describes `effect@4.0.5`. The rename tables are generated
   from upstream; regenerate from the bundle's source when a 4.x minor adds or
   removes modules. The 204 rows the generator left as `TODO: needs guidance`
   were resolved by hand on 2026-10-18 against the installed packages (see the
   note in `references/renames/README.md`); a regeneration must re-apply or
   re-check them. Its scripts assume Python 3 on `PATH`.
-- **`fast-check`** describes 4.x (npm showed 4.10.2 on 2026-10-16) and
-  **`lemmascript`** names 0.5.22 while npm showed 0.6.4. Recheck the
-  LemmaScript CLI flags and supported fragment at the next import.
+- **`fast-check`** describes 4.x, checked against 4.10.2. **`lemmascript`**
+  names 0.6.18, checked on 2026-12-06. Resolve the latest non-prerelease
+  version when refreshing a plan, then pin it and its prover dependencies;
+  revalidate CLI selection, model semantics and required-target completeness.
 - **Worker abstraction versions** named in
   `typescript-async-and-concurrency/references/workers-and-pools.md` were
   checked on 2026-10-16 (Comlink 4.4.2, `workerpool` 10.0.3, Piscina 5.3.2).

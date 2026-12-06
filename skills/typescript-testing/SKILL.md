@@ -30,7 +30,10 @@ test, or an end-to-end run. Choose the evidence first, then the tool.
 
 ## Testing hierarchy
 
-Pick the first rung whose evidence matches the question, and stop there.
+Pick the route matching the claim. Consequential universal contracts can need
+proof alongside these examples and properties; consult
+`typescript-verification` early rather than treating a passing sampled test as
+a reason to defer proof.
 
 0. **The type system.** Make the illegal state unrepresentable. Route to
    `typescript-types-and-apis`. A compile-time test (`.test-d.ts` with

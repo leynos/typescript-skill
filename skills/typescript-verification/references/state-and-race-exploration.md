@@ -74,15 +74,15 @@ Preconditions:
 
 ## From exploration to proof
 
-Move from sampled exploration to a proof when all of these hold:
+Plan proof and sampled exploration together when these conditions hold:
 
 - the property is load-bearing (ownership, money, permissions, terminal
   states, bounded resources);
 - the function or kernel is pure, synchronous, and inside LemmaScript's
   supported fragment (no `async`, no closures over mutable state, no regex,
   integer semantics acceptable);
-- a counter-example would be costly enough that sampled confidence is not
-  acceptable.
+- the contract is consequential and tractable enough to warrant a universal
+  claim; the existence of passing examples is not grounds for deferral.
 
 Keep the `fast-check` property beneath the proof: it runs in milliseconds,
 catches specification drift before a prover run, and covers the boundary code

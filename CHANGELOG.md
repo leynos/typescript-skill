@@ -43,9 +43,17 @@ follows [Common Changelog](https://common-changelog.org/).
 ### Changed
 
 - Harden the imported verification guidance against false assurance while
-  retaining LemmaScript 0.5.22 and fast-check 4.x. The LemmaScript acceptance
-  recipe now runs slow manifest entries through the prover, preserves reviewed
-  contracts during proof repair, and distinguishes model assumptions from
-  runtime evidence. fast-check examples preserve generator domains, observe
-  stack values and ordering, and retain asynchronous completion and failures.
-  Both skills state the claim, domain, trust and actual checked outcomes.
+  retaining the reviewed contracts and fast-check 4.x guidance. The LemmaScript
+  acceptance recipe now runs slow manifest entries through the prover,
+  preserves reviewed contracts during proof repair, and distinguishes model
+  assumptions from runtime evidence. fast-check examples preserve generator
+  domains, observe stack values and ordering, and retain asynchronous
+  completion and failures. Both skills state the claim, domain, trust and
+  actual checked outcomes.
+- Refresh LemmaScript to non-prerelease 0.6.18, with explicit release selection,
+  exact toolchain pins, UTF-16 model choices and proof-integrity checks. Treat
+  tractable consequential proofs as normal engineering work.
+- Add schema and fixture contract guidance covering dependency reconciliation,
+  Zod 4 defaults, canonical identity, nested overrides, atomic planning and
+  deterministic parsed state. Execute the Zod 4.6.7 boundary examples in the
+  standard example gate and retain compile-time escape-hatch counterexamples.

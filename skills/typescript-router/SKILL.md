@@ -104,8 +104,10 @@ fourth decides where the fix belongs.
 
 ## Testing hierarchy
 
-This is a decision hierarchy, not a prestige ranking. Pick the first rung whose
-evidence matches the question, and stop there.
+Choose the first route matching the question; this is not an evidence ceiling.
+A universal kernel contract can require proof alongside named regressions and
+properties. Investigate proof feasibility early rather than waiting for every
+other layer to finish.
 
 0. **The type system**: make the illegal state unrepresentable, and pin a
    public vocabulary with a compile-time test. Route to

@@ -36,17 +36,24 @@ with no mocks, and the same function drives a replay from a journal.
 ## Determinism
 
 A transition that reads the wall clock, a random source, or a global counter is
-not replayable. Pass them in:
+not replayable from its event alone. Pass sampled values into the pure kernel,
+and return any updated allocator state explicitly:
 
 ```ts
-interface Deps {
-  readonly now: () => number;        // virtual or wall clock
-  readonly nextId: () => string;     // seeded allocator
-  readonly random: () => number;     // seeded PRNG
+interface TransitionInputs {
+  readonly now: number;           // sampled virtual time or recorded wall time
+  readonly allocatedId: string;   // chosen by the transaction owner
+  readonly randomSample: number;  // recorded or generated from explicit state
 }
 ```
 
-A logical worker that owns these dependencies, drains a queue of pending
+An orchestration port may expose mutable clock or allocator functions. That
+makes the effects controllable, not pure. Commit their state atomically with
+the transition, or define and test their rollback/consumption policy on
+rejection. A wall-clock sample must be recorded and replayed, not read afresh
+during replay.
+
+A logical worker that owns these input sources, drains a queue of pending
 transitions in virtual-time order, and writes a journal of
 `(virtualTime, event, state)` is an orchestration owner. It runs on whatever
 thread calls it. Nothing about it requires a Web Worker or a worker thread;
@@ -55,7 +62,8 @@ is too slow for the thread that hosts it.
 
 Two gates make determinism a property rather than a hope:
 
-- the same seed and the same event sequence produce byte-identical journals,
+- the same initial policy state, sampled inputs and event sequence produce
+  byte-identical journals,
 - advancing the virtual clock past a scheduled transition applies it, and
   advancing short of it does not.
 
