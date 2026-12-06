@@ -1,11 +1,23 @@
 # LemmaScript annotations, spec language, and gotchas
 
-Condensed from SPEC.md v0.5.x. All annotations are comments beginning `//@`
-(followed by a space) in ordinary TypeScript.
+Condensed from [SPEC.md at the 0.5.22 pin][spec]. All annotations are comments
+beginning `//@` (followed by a space) in ordinary TypeScript.
+
+## Contents
+
+- [Annotation surface](#annotation-surface)
+- [Spec expression language](#spec-expression-language)
+- [Supported TypeScript fragment](#supported-typescript-fragment)
+- [Purity](#purity)
+- [Gotchas](#gotchas)
+- [Connect model assumptions to runtime](#connect-model-assumptions-to-runtime)
+- [Sources](#sources)
 
 ## Annotation surface
 
 ### File-level directives (top of file, column 0)
+
+_Table 1: File selection and abstraction directives._
 
 | Annotation          | Meaning                                                                                                                                                                                              |
 | ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -14,6 +26,8 @@ Condensed from SPEC.md v0.5.x. All annotations are comments beginning `//@`
 | `//@ autohavoc`     | Abstract every unmodellable expression in the file to a nondeterministic value (Dafny only; see below).                                                                                              |
 
 ### Function contracts (before the first statement of the body)
+
+_Table 2: Function contracts and type overrides._
 
 | Annotation          | Meaning                                                                                                                                                                                                                                                                          |
 | ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -26,6 +40,8 @@ Condensed from SPEC.md v0.5.x. All annotations are comments beginning `//@`
 
 ### Loop annotations (before the first statement of the loop body)
 
+_Table 3: Loop invariants and termination annotations._
+
 | Annotation        | Meaning                                                                                                                                                                                  |
 | ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `//@ invariant E` | Loop invariant.                                                                                                                                                                          |
@@ -34,6 +50,8 @@ Condensed from SPEC.md v0.5.x. All annotations are comments beginning `//@`
 
 ### Declaration-site annotations (before the function declaration)
 
+_Table 4: Purity and external contracts._
+
 | Annotation   | Meaning                                                                                                                                                                                                                                                                                                      |
 | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `//@ pure`   | Force pure classification so the function is callable from other functions' specs. If the body cannot be auto-converted, Dafny emits `function by method` with an **empty spec body that is a parse error until you hand-write it in the `.dfy`** (regen preserves it). Lean rejects non-convertible bodies. |
@@ -41,24 +59,27 @@ Condensed from SPEC.md v0.5.x. All annotations are comments beginning `//@`
 
 ### Statement-level annotations (before any statement)
 
+_Table 5: Statements affecting the verification model._
+
 | Annotation                                | Meaning                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 | ----------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `//@ ghost let x = e` / `//@ ghost x = e` | Proof-only variable declaration / reassignment. Optional type: `//@ ghost let x: T = e`. Init supports `new Set()`, `new Map()`, and spec expressions.                                                                                                                                                                                                                                                                                         |
 | `//@ assert E`                            | Assertion (proof nudge).                                                                                                                                                                                                                                                                                                                                                                                                                       |
-| `//@ assume E`                            | Trusted assumption — Dafny only. **Do not use to silence failures**; its sanctioned use is constraining a value you just `havoc`ed.                                                                                                                                                                                                                                                                                                            |
+| `//@ assume E`                            | Trusted assumption — Dafny only. Do not use to silence failures. A constraint after `havoc` still needs evidence or an explicitly conditional claim.                                                                                                                                                                                                                                                                                           |
 | `//@ skip`                                | Omit the next statement from the model (side-effect-only code).                                                                                                                                                                                                                                                                                                                                                                                |
 | `//@ havoc`                               | Before a `let`/`const` or plain assignment: discard the RHS, give the target an arbitrary value of its declared type (Dafny only). Variants: `//@ havoc <name>` havocs only calls to that function inside the expression; `//@ havoc : T` types the havoc (`//@ havoc : Edge \| undefined` produces an Option); destructuring havocs each binding. Only plain `x = e` is havoc-able. Functions containing havoc become impure Dafny `method`s. |
 | `//@ declare-type N { f: T, ... }`        | Declare a record type when imports cannot resolve, or shadow a real type (e.g. replace a function-valued field with plain data so the real function stays the proof target). Alias form: `//@ declare-type Ruleset = Rule[]`. Dotted references resolve by last segment.                                                                                                                                                                       |
 
 ### Autohavoc
 
-File-level or per-function (next to `//@ verify`), Dafny only. Abstracts every
-unmodellable expression to nondeterminism so the proof rests on control flow
-plus declared contracts. Guarantees: it only havocs, never assumes, so proofs
-can fail spuriously but never pass spuriously; any call to a function with a
-`requires` (a *sink*) is preserved so its precondition is still checked;
-discarded calls are reported. The trust boundary is "every *contracted* sink is
-reached only under its guard" — uncontracted dangerous calls are invisible.
+File-level or per-function (next to `//@ verify`), Dafny only. Abstracts
+unmodellable expressions to nondeterminism so the proof rests on retained
+control flow plus declared contracts. Havoc over-approximates represented
+values without adding assumptions; it can introduce spurious failures. It does
+not establish behaviour that the model omits. Calls with a `requires` (a
+_sink_) are retained so their preconditions are checked; discarded calls are
+reported. Review that report and all relevant sinks. An uncontracted dangerous
+call can disappear from the claim.
 
 ## Spec expression language
 
@@ -74,7 +95,7 @@ A TypeScript-expression subset with extensions. Precedence from loosest: `<==>`
 - `perm(a, b)` — arrays equal as multisets (permutation). Spec-only,
   Dafny only. The canonical tool for order-independence theorems.
 - `old(...)` — **not yet supported** in TS annotations. For mutating
-  class methods, `this.field` in `ensures` means the *post*-state; hand-write
+  class methods, `this.field` in `ensures` means the _post_-state; hand-write
   `old(this.field)` clauses in the `.dfy`.
 - `x in coll` — membership for sets, sequences, and map keys.
 - Top-level `&&` in `requires`/`ensures`/`invariant` is split into
@@ -143,8 +164,54 @@ runtime checks).
    or annotate `T | undefined`.
 7. **Cross-file calls are automatically axiomatized**: callees in
    other files emit as `function {:axiom}` carrying their source `requires`/
-   `ensures`. Their bodies are *not* verified from this file — verify them in
+   `ensures`. Their bodies are _not_ verified from this file — verify them in
    their own file if they matter.
 8. **Bitwise operators** are arithmetic encodings with literal RHS
    only (`x >> 32n` → division, `x & mask` only when `mask + 1` is a power of
    two). Dafny only.
+
+## Connect model assumptions to runtime
+
+For each material abstraction, identify the production operation, the relation
+to the model, and the evidence that supports it. A source path or hash detects
+drift; it does not establish semantic equivalence. Put the explanation in the
+existing proof comment or PR rather than creating another mandatory document.
+
+- **Numeric values:** establish representability of intermediate results as
+  well as inputs. `Number.isSafeInteger` on arguments alone cannot prevent a
+  product or sum from losing precision. Prove appropriate bounds, use suitable
+  `bigint` logic, or state that the claim covers mathematical arithmetic only.
+  Exercise safe-integer thresholds, signed division/remainder and rejected
+  fractions, `NaN` and infinities at the real boundary where relevant.
+- **Runtime representation:** a type assertion does not convert a `Map` to a
+  `Record`. Check the actual return shape and `Object.fromEntries` boundary.
+  Explain which behaviour a `declare-type` shadow preserves and what it omits.
+- **External calls:** verify relevant callee bodies in their own accepted
+  targets, including transitive assumptions, or keep the dependency
+  conditional. In 0.5.22 externs are deterministic. Clocks, randomness and
+  changing external state cannot inherit that guarantee merely because their
+  explicit arguments match. Use a justified per-call nondeterministic
+  abstraction where suitable; newer impure-extern facilities require a version
+  change.
+- **Control flow and side effects:** inspect lifted calls and skipped code.
+  A result-value abstraction alone does not represent omitted state changes,
+  exceptions or concurrency. Verify the retained control-flow claim and test
+  the actual conditional calls through the production wrapper.
+
+Use focused differential/property tests against the real compiled or deployed
+entry point when a semantic boundary matters. Express the oracle independently
+and cover the relevant boundary classes; these are sampled bridge tests, not a
+proof of compiler correctness or refinement over the entire domain.
+
+## Sources
+
+The pinned [specification][spec] and [number-model rationale][design] define
+the semantics above. The [HACL* maintainer account][hacl] motivates independent
+specification review and tests of wrappers; the
+[Lean native-evaluation disclosure][native] illustrates disagreement between
+logical and compiled operations across an additional trusted boundary.
+
+[spec]: https://github.com/midspiral/LemmaScript/blob/46ba07fb624d329374b4fc4219428d8a19226daa/SPEC.md
+[design]: https://github.com/midspiral/LemmaScript/blob/46ba07fb624d329374b4fc4219428d8a19226daa/DESIGN.md
+[hacl]: https://pereq.eu/blog/strengths-and-limitations/
+[native]: https://blog.trailofbits.com/2026/09/09/a-proof-of-fermats-last-theorem-that-fits-the-margin/

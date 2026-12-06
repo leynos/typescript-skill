@@ -54,3 +54,15 @@ weaken the gate.
   names the source and version of each.
 - If an imported skill is later rewritten to the house style, this ADR should
   be superseded for that skill and the envelope removed.
+
+## Amendment: verification corrections, 2026-12-03
+
+The `fast-check` and `lemmascript` imports now carry targeted local corrections
+from the verification-assurance review. Their original provenance, owning
+skill, line envelopes and tool-version baselines remain unchanged. The changes
+repair command, domain and example semantics and add claim-specific evidence
+guidance; they are not a wholesale rewrite or a toolchain upgrade.
+
+Re-imports must preserve these corrections or demonstrate that the new upstream
+content supplies equivalent guidance. The dated source inventory and each
+skill's reference sources record the pinned upstream evidence.
