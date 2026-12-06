@@ -145,6 +145,8 @@ test("queue loses no items under concurrent producers", async () => {
     fc.asyncProperty(fc.scheduler(), async (s) => {
       const q = new AsyncQueue<number>();
       const stop = new AbortController();
+      let failure: unknown;
+      let hasFailed = false;
 
       // Control producer starts; put must check and observe `stop.signal`.
       const producers = [
@@ -152,16 +154,38 @@ test("queue loses no items under concurrent producers", async () => {
         s.schedule(Promise.resolve("b")).then(() => q.put(2, stop.signal)),
       ].map((producer) =>
         producer.catch((error: unknown) => {
-          // Cancel the sibling so a failed put cannot leave it pending.
-          stop.abort(error);
+          if (!hasFailed) {
+            hasFailed = true;
+            failure = error;
+            stop.abort(error);
+          }
           throw error;
         }),
       );
 
-      // Let both producers settle, then propagate any failure to the property.
-      const results = await s.waitFor(Promise.allSettled(producers));
-      for (const result of results) {
-        if (result.status === "rejected") throw result.reason;
+      // Bound the wait: a stalled producer must not outlive the property.
+      // The deadline is an escape hatch, not a timing assertion.
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      const deadline = new Promise<"deadline">((resolve) => {
+        timer = setTimeout(() => resolve("deadline"), 1_000);
+      });
+
+      try {
+        const outcome = await s.waitFor(
+          Promise.race([Promise.allSettled(producers), deadline]),
+        );
+
+        // Preserve a rejection even when its sibling never settles.
+        if (hasFailed) throw failure;
+        if (outcome === "deadline") {
+          stop.abort(new Error("producer deadline exceeded"));
+          throw new Error("producers did not settle before the deadline");
+        }
+        for (const result of outcome) {
+          if (result.status === "rejected") throw result.reason;
+        }
+      } finally {
+        clearTimeout(timer);
       }
 
       // Producer order is adversarial, so assert that no item is lost.
@@ -173,10 +197,13 @@ test("queue loses no items under concurrent producers", async () => {
 
 This example assumes `AsyncQueue.put` returns a promise for the complete
 operation, accepts an `AbortSignal`, checks it when the operation starts, and
-observes it while it waits. Aborting the sibling on the first failure keeps a
-stalled `put` from outliving the property. A boundary that can block without
-observing cancellation needs its own deadline and must surface that timeout as
-a failure; `waitFor` cannot bound work it does not control. Waiting for
+observes it while it waits. The first failure aborts the sibling, and the local
+deadline bounds the wait, so a producer that never settles cannot outlive the
+property. The deadline is an escape hatch, not a timing assertion: choose it
+well above normal completion. Abort cannot stop a boundary that blocks without
+observing cancellation, and the deadline does not pretend otherwise; the
+property still reports a known rejection or the deadline instead of hanging.
+`waitFor` cannot bound work it does not control. Waiting for
 `Promise.allSettled` keeps the scheduler driving until both producers settle,
 and rethrowing the rejection preserves failure reporting. This still does not
 control the queue's internal interleavings. Identify which boundaries need
