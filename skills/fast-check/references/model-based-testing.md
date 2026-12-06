@@ -163,7 +163,7 @@ test("queue loses no items under concurrent producers", async () => {
         }),
       );
 
-      // Bound the wait: a stalled producer must not outlive the property.
+      // Bound the property's wait: a stalled producer must not hang it.
       // The deadline is an escape hatch, not a timing assertion.
       let timer: ReturnType<typeof setTimeout> | undefined;
       const deadline = new Promise<"deadline">((resolve) => {
@@ -198,14 +198,16 @@ test("queue loses no items under concurrent producers", async () => {
 This example assumes `AsyncQueue.put` returns a promise for the complete
 operation, accepts an `AbortSignal`, checks it when the operation starts, and
 observes it while it waits. The first failure aborts the sibling, and the local
-deadline bounds the wait, so a producer that never settles cannot outlive the
-property. The deadline is an escape hatch, not a timing assertion: choose it
-well above normal completion. Abort cannot stop a boundary that blocks without
-observing cancellation, and the deadline does not pretend otherwise; the
-property still reports a known rejection or the deadline instead of hanging.
-`waitFor` cannot bound work it does not control. Waiting for
-`Promise.allSettled` keeps the scheduler driving until both producers settle,
-and rethrowing the rejection preserves failure reporting. This still does not
+deadline bounds how long the property waits; neither guarantees that a producer
+has settled when the property returns. Abort requests cancellation, and
+cancellation-aware work may still take time to observe it. Work that ignores
+cancellation can continue after the property fails, so isolate it from later
+runs or await and clean it up in the suite. The deadline is an escape hatch,
+not a timing assertion: choose it well above normal completion. The property
+still reports a known rejection or the deadline instead of hanging, and
+`waitFor` cannot bound work it does not control. `Promise.allSettled` keeps the
+scheduler driving until both producers settle or the deadline wins, and
+rethrowing the rejection preserves failure reporting. This still does not
 control the queue's internal interleavings. Identify which boundaries need
 scheduler-controlled seams. Scheduling an already-running promise controls when
 its result becomes available, not every mutation or external I/O inside it.
