@@ -144,12 +144,19 @@ test("queue loses no items under concurrent producers", async () => {
   await fc.assert(
     fc.asyncProperty(fc.scheduler(), async (s) => {
       const q = new AsyncQueue<number>();
+      const stop = new AbortController();
 
-      // Control producer starts; put must resolve when its work is complete.
+      // Control producer starts; put must check and observe `stop.signal`.
       const producers = [
-        s.schedule(Promise.resolve("a")).then(() => q.put(1)),
-        s.schedule(Promise.resolve("b")).then(() => q.put(2)),
-      ];
+        s.schedule(Promise.resolve("a")).then(() => q.put(1, stop.signal)),
+        s.schedule(Promise.resolve("b")).then(() => q.put(2, stop.signal)),
+      ].map((producer) =>
+        producer.catch((error: unknown) => {
+          // Cancel the sibling so a failed put cannot leave it pending.
+          stop.abort(error);
+          throw error;
+        }),
+      );
 
       // Let both producers settle, then propagate any failure to the property.
       const results = await s.waitFor(Promise.allSettled(producers));
@@ -165,7 +172,11 @@ test("queue loses no items under concurrent producers", async () => {
 ```
 
 This example assumes `AsyncQueue.put` returns a promise for the complete
-operation and `drain` returns the settled contents. Waiting for
+operation, accepts an `AbortSignal`, checks it when the operation starts, and
+observes it while it waits. Aborting the sibling on the first failure keeps a
+stalled `put` from outliving the property. A boundary that can block without
+observing cancellation needs its own deadline and must surface that timeout as
+a failure; `waitFor` cannot bound work it does not control. Waiting for
 `Promise.allSettled` keeps the scheduler driving until both producers settle,
 and rethrowing the rejection preserves failure reporting. This still does not
 control the queue's internal interleavings. Identify which boundaries need
