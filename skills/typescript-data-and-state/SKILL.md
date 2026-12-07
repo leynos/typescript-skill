@@ -23,8 +23,9 @@ what survives serialization. Clever typings are the companion, not the point.
   need a deliberate decision at every boundary.
 - State transitions are functions from state and event to state. Side effects
   are inputs or outputs of those functions, never hidden inside them.
-- Determinism is a design property. If a transition needs the clock, a random
-  value, or an identifier, those arrive as parameters or injected services.
+- Determinism is a design property. Supply the clock, random value and
+  identifier state explicitly. An injected mutable service still needs a
+  state-transition or transaction contract.
 
 ## Decision surface
 
@@ -47,12 +48,21 @@ what survives serialization. Clever typings are the companion, not the point.
   [exhaustive-state.ts](../../examples/positive/exhaustive-state.ts) example.
 - **Deterministic transitions.** A logical worker that drains a queue of
   transitions in virtual-time order is an orchestration owner, not a thread.
-  Give it a clock, an identity allocator, and a journal as injected
-  dependencies, and the same seed yields the same journal.
+  Model its clock and allocator state explicitly. The same initial state,
+  deterministic inputs and operation sequence should yield the same journal;
+  injection alone does not establish that property.
 - **Serializable state.** State that persists, replays, or crosses a process
   must round-trip through JSON. Keep `Date` as ISO strings, `Map` as arrays of
   pairs or records, `bigint` as strings, and `undefined` as a missing key. See
   [model-vs-transport.md](references/model-vs-transport.md).
+
+## Fixture and scenario builders
+
+Use [fixture-builders.md](references/fixture-builders.md) for canonical
+handles, shared allocation, failure atomicity and determinism through parsing.
+Prefer small pure planners with explicit policy state and a thin transaction
+owner. Test the effective stored relations and retained input aliases, not only
+the raw object returned by the callback.
 
 ## Red flags
 

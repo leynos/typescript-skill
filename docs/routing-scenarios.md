@@ -47,3 +47,16 @@ the answer._
 - Scenarios are drawn from
   [the source inventory](source-inventory.md); a scenario that no longer
   matches the estate should be retired rather than kept for symmetry.
+
+## Fixture-contract review routes
+
+- Reconcile a fixture plan with a migrated schema dependency: start with
+  `typescript-boundaries-and-validation` and its schema-contract reference; load
+  `zod4-typescript` for the installed API semantics.
+- Review canonical handles, shared allocation, caught failures or deterministic
+  seeding: start with `typescript-data-and-state` and its fixture-builder
+  reference; pair with boundary validation for parsed-state relations.
+- Prove a normalizer or exact allocator: use `typescript-verification` and
+  `lemmascript`, retaining generated tests and production lookup evidence.
+  Select and pin the current non-prerelease tool; do not carry a stale proof
+  contract or old installation recipe forward without reconciliation.

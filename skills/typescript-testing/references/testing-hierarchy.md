@@ -3,14 +3,14 @@
 A decision hierarchy, not a prestige ranking. Each rung answers a different
 question; climb only when the question changes.
 
-| Rung | Evidence                                          | Tool                                        | Signal that the rung is wrong                                                   |
-| ---- | ------------------------------------------------- | ------------------------------------------- | ------------------------------------------------------------------------------- |
-| 0    | The compiler rejects the illegal shape            | Types; `.test-d.ts` for public vocabularies | A runtime test asserts what a type already guarantees                           |
-| 1    | One scenario behaves as specified                 | A named test                                | The name is "works" or "handles input"                                          |
-| 2    | Each row of a finite table behaves as specified   | `test.each` or a loop over named cases      | Rows differ only in a number and sample one relation                            |
-| 3    | One relation holds over many cheap inputs         | `fast-check` property                       | The property filters most inputs, or needs a model                              |
-| 4    | A sequence of operations keeps an invariant       | `fast-check` commands or scheduler          | The model mirrors the implementation                                            |
-| 5    | A property holds for every input, unconditionally | LemmaScript proof                           | The code is outside the supported fragment, or the property is not load-bearing |
+| Rung | Evidence                                                            | Tool                                        | Signal that the rung is wrong                                                   |
+| ---- | ------------------------------------------------------------------- | ------------------------------------------- | ------------------------------------------------------------------------------- |
+| 0    | The compiler rejects the illegal shape                              | Types; `.test-d.ts` for public vocabularies | A runtime test asserts what a type already guarantees                           |
+| 1    | One scenario behaves as specified                                   | A named test                                | The name is "works" or "handles input"                                          |
+| 2    | Each row of a finite table behaves as specified                     | `test.each` or a loop over named cases      | Rows differ only in a number and sample one relation                            |
+| 3    | One relation holds over many cheap inputs                           | `fast-check` property                       | The property filters most inputs, or needs a model                              |
+| 4    | A sequence of operations keeps an invariant                         | `fast-check` commands or scheduler          | The model mirrors the implementation                                            |
+| 5    | A property holds for every input admitted by its model and contract | LemmaScript proof                           | The code is outside the supported fragment, or the property is not load-bearing |
 
 _Table 1: The rungs, the evidence each produces, and the tool for each._
 

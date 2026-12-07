@@ -20,10 +20,12 @@ being `unknown` and starts being a type the rest of the program can rely on.
 - Parse, do not validate. The boundary function takes `unknown` and returns a
   typed value or an explicit failure; it does not return a boolean that the
   caller then has to honour.
-- Validate once, at the edge, then trust the type. Re-validating internal calls
-  is ceremony that hides where the real edge is.
-- The schema is the contract. A generated type is a claim about what the
-  server intends to send, not evidence of what it sent.
+- Parse at the edge, then maintain the domain invariants through
+  transformations. Typed callers do not make a builder or extension API exact
+  at runtime; check reserved fields and relations at their mutation boundary.
+- The schema establishes its stated shape and refinements. Cross-entity
+  integrity and identity preservation require their own contract. A generated
+  type describes intent, not evidence of the value received.
 - Reject by default. Unknown keys, extra fields, and out-of-range values are
   failures unless the boundary is documented as lenient and the leniency is
   tested.
@@ -31,9 +33,10 @@ being `unknown` and starts being a type the rest of the program can rely on.
 ## Decision surface
 
 - **Which boundaries need a schema.** Anything crossing a process, a network,
-  a disk, or a privilege level. Function arguments inside typed code do not;
-  `postMessage` payloads do, even when both ends are in the same repository,
-  because the two ends are versioned and deployed separately. See
+  a disk, or a privilege level. Internal calls can rely on maintained domain
+  types; public builders and extension objects still enforce runtime invariants.
+  `postMessage` payloads need schemas, even when both ends are in the same
+  repository, because the two ends are versioned and deployed separately. See
   [boundary-catalogue.md](references/boundary-catalogue.md).
 - **Which schema library.** Choose by what the boundary needs: inference,
   transforms, JSON Schema output, bundle size, or integration with a runtime
@@ -59,6 +62,18 @@ being `unknown` and starts being a type the rest of the program can rely on.
 - **Privilege boundaries.** Validation is necessary but not sufficient when
   the boundary also changes privilege, such as a renderer asking a main process
   to run a command. Route that to `electron-and-ipc`.
+
+## Transforms and fixture inputs
+
+Reconcile the actual target revision and dependency before reusing a schema
+plan. Distinguish input, parsed output and indexed state; check that
+normalization preserves identities and relations. See
+[schema-contracts.md](references/schema-contracts.md) for migration
+consistency, normalization laws, nested overrides and boundary counterexamples,
+and run the [schema-contracts.ts](../../examples/positive/schema-contracts.ts)
+example and
+[fixture-attributes.ts](../../examples/diagnostics/fixture-attributes.ts) type
+checks.
 
 ## Placement
 

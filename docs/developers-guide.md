@@ -120,3 +120,14 @@ workflow together.
 4. If the skill carries a fixture, add the `// Linked from` header and link it
    from the skill.
 5. Run `make check`.
+
+## Schema-contract example checks
+
+`make examples` also executes `examples/positive/schema-contracts.ts` after
+compilation, using the exact Zod 4.6.7 dependency in the examples lockfile. Its
+assertions cover defaults and prefaults, a separate login-length bound, strict
+nested overrides, namespace-preserving keys, and integrity after parsing.
+Deliberately permissive variants demonstrate that the checks discriminate the
+historical failure modes. The paired diagnostics fixture demonstrates why
+structural typing alone does not reject extra fields from variables or spreads.
+These are runtime and compiler examples, not formal proofs of the catalogue.

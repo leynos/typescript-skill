@@ -65,7 +65,7 @@ jobs:
       - name: Type-check the test suite
         run: make typecheck
 
-      - name: Type-check the TypeScript examples
+      - name: Check TypeScript examples and schema contracts
         run: make examples
 
       - name: Run the tests
