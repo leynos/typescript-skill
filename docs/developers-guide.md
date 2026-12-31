@@ -13,6 +13,9 @@ together. It does not cover using the skills; see
   TypeScript release and `bun.lock` pins its platform binaries.
 - `markdownlint-cli2`, `nixie`, and `mdtablefix` (0.6.1 or later) on `PATH`.
   These are external tools the lint gates call directly.
+- `yamllint` 1.38.0 (`uv tool install 'yamllint==1.38.0'`) and `actionlint` on
+  `PATH`. `make lint` runs `yamllint --strict` over every tracked YAML file,
+  using `.yamllint.yml`, and `actionlint` over the workflows.
 
 `pyproject.toml` sets `requires-python = ">=3.14"` and
 `[tool.uv] package = false`: the repository is not an installable package, only
@@ -30,7 +33,7 @@ a source of test tooling for the catalogue.
 | `make markdownlint`         | Lint every Markdown file                                       |
 | `make nixie`                | Validate every Mermaid diagram                                 |
 | `make skill-manifest-check` | Frontmatter lint plus Agent Skills schema validation           |
-| `make lint`                 | The three above plus `ruff check`                              |
+| `make lint`                 | The three above, `ruff check`, and YAML and workflow lints     |
 | `make typecheck`            | Strict mypy over `tests/`                                      |
 | `make examples`             | Install pinned TypeScript, compile `examples/`                 |
 | `make test`                 | Run the pytest contract suite                                  |
