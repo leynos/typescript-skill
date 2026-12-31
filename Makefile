@@ -40,7 +40,7 @@ MDTABLEFIX_RULES = --wrap --renumber --breaks --ellipsis --fences
 BUN ?= bun
 EXAMPLES := examples
 
-.PHONY: prepare help fmt markdownlint nixie interrogate lint check check-fmt typecheck test \
+.PHONY: prepare help fmt markdownlint nixie interrogate lint check check-fmt typecheck test yamllint actionlint \
 	examples examples-install skill-frontmatter-lint skill-manifest-validate \
 	skill-manifest-check
 
@@ -62,7 +62,7 @@ markdownlint: ## Lint every Markdown file
 nixie: ## Validate every Mermaid diagram
 	nixie .
 
-lint: markdownlint nixie skill-manifest-check ## Run all lint gates
+lint: markdownlint nixie skill-manifest-check yamllint actionlint ## Run all lint gates
 	$(RUFF) check $(PYTHON_SOURCES)
 	$(MAKE) --no-print-directory interrogate
 
@@ -127,3 +127,13 @@ test: prepare ## Run the test suite
 	$(UV_GATE) run --group dev -- pytest
 
 check: check-fmt lint typecheck examples test ## Run every commit gate
+
+ACTIONLINT ?= actionlint
+
+# yamllint reads `.yamllint.yml`, which extends `.yamllint-estate.yml`, and
+# resolves that path against the working directory, so it runs from the root.
+yamllint: ## Lint every tracked YAML file strictly
+	git ls-files -z '*.yml' '*.yaml' | xargs -0 -r $(YAMLLINT) --strict --
+
+actionlint: ## Lint the GitHub Actions workflows, including their shell scripts
+	$(ACTIONLINT)
